@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="gu" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ટ્રેક કરેક્શન લોગ જનરેટર | Track Correction Log Manager</title>
+
+  <!-- Google Fonts: Noto Sans Gujarati & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Gujarati"', '"Inter"', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            darkBg: '#0f172a',
+            darkCard: '#1e293b',
+            darkBorder: '#334155',
+            accentBlue: '#38bdf8',
+            accentEmerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Custom Styles & Print Media Queries for crisp Gujarati PDF output -->
+  <style>
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --border-color: #e2e8f0;
+      --accent-color: #0284c7;
+    }
+
+    html.dark {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-subtle: #0f172a;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --border-color: #334155;
+      --accent-color: #38bdf8;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Noto Sans Gujarati', 'Inter', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .theme-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-color);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .theme-input {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border-color: var(--border-color);
+    }
+
+    .theme-input:focus {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 9999px;
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.25s ease-out forwards;
+    }
+
+    /* Dedicated Print / PDF Stylesheet */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 14mm;
+      }
+
+      html,
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-family: 'Noto Sans Gujarati', 'Inter', sans-serif !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      .print-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+      }
+
+      table.print-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        margin-top: 12px !important;
+        font-size: 11pt !important;
+      }
+
+      table.print-table th,
+      table.print-table td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 8px 10px !important;
+        text-align: left !important;
+        color: #0f172a !important;
+        background: #ffffff !important;
+      }
+
+      table.print-table th {
+        background-color: #f1f5f9 !important;
+        font-weight: 700 !important;
+      }
+
+      table.print-table tr.has-correction-row td {
+        background-color: #fffbeb !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500 selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="no-print sticky top-0 z-30 border-b theme-card/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-sky-500/20 shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-snug">
+            ટ્રેક કરેક્શન લોગ જનરેટર
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            Track Correction Log &amp; PDF Report Manager
+          </p>
+        </div>
+      </div>
+
+      <!-- Header Actions: Theme Toggle & Quick PDF Button -->
+      <div class="flex items-center gap-2.5">
+        <button
+          id="themeToggleBtn"
+          type="button"
+          aria-label="Toggle Light/Dark Theme"
+          class="flex items-center gap-2 px-3.5 py-2 rounded-xl border theme-card hover:border-sky-400 text-sm font-medium shadow-sm transition active:scale-95 cursor-pointer"
+        >
+          <!-- Sun Icon (shown in Dark mode to switch to Light) -->
+          <span id="sunIcon" class="flex items-center gap-1.5 text-amber-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <span class="hidden sm:inline text-slate-200">Light Mode</span>
+          </span>
+          <!-- Moon Icon (shown in Light mode to switch to Dark) -->
+          <span id="moonIcon" class="hidden items-center gap-1.5 text-indigo-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <span class="hidden sm:inline text-slate-700">Dark Mode</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onclick="triggerPdfPrint()"
+          class="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 transition active:scale-95 cursor-pointer"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>PDF બનાવો</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print-Only Header (Visible only when exporting/printing PDF) -->
+  <div class="hidden print-only mb-4 border-b-2 border-slate-800 pb-3">
+    <div class="flex justify-between items-end">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">ટ્રેક કરેક્શન રિપોર્ટ (Track Correction Log)</h1>
+        <p class="text-sm text-slate-600 mt-1" id="printSummarySubtitle">કુલ ટ્રેક: 0 | કરેક્શન સાથે: 0</p>
+      </div>
+      <div class="text-right text-xs text-slate-500">
+        <p id="printGeneratedDate"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Grid: Entry Form + Live WhatsApp Message Preview -->
+    <div class="no-print grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column (7 cols): Form Filling Card -->
+      <section class="lg:col-span-7 rounded-2xl border theme-card p-5 sm:p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-slate-700/70">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+            <h2 id="formHeading" class="text-base sm:text-lg font-bold">નવી એન્ટ્રી ઉમેરો (Add New Track)</h2>
+          </div>
+          <button
+            id="cancelEditBtn"
+            type="button"
+            onclick="resetForm()"
+            class="hidden text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:opacity-80 cursor-pointer"
+          >
+            રદ કરો (Cancel Edit)
+          </button>
+        </div>
+
+        <form id="trackForm" class="space-y-4">
+          <input type="hidden" id="editIndex" value="-1" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Track Number -->
+            <div>
+              <label for="trackNumber" class="block text-sm font-medium mb-1.5">
+                ટ્રેક નંબર (Track No.) <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="trackNumber"
+                required
+                placeholder="દા.ત. 441"
+                class="w-full px-3.5 py-2.5 rounded-xl border theme-input text-sm font-semibold"
+              />
+            </div>
+
+            <!-- Date Input with Native Date Picker Helper -->
+            <div>
+              <label for="trackDate" class="block text-sm font-medium mb-1.5">
+                તારીખ (Date) <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  type="text"
+                  id="trackDate"
+                  required
+                  placeholder="DD/MM/YYYY"
+                  class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border theme-input text-sm"
+                />
+                <input
+                  type="date"
+                  id="nativeDatePicker"
+                  aria-label="Pick Date"
+                  class="absolute right-2 w-6 h-6 opacity-0 cursor-pointer z-10"
+                />
+                <span class="absolute right-3 text-slate-400 pointer-events-none">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </span>
+              </div>
+            </div>
+
+            <!-- Location -->
+            <div>
+              <label for="trackLocation" class="block text-sm font-medium mb-1.5">
+                સ્થળ (Location) <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="trackLocation"
+                required
+                value="વડોદરા"
+                placeholder="દા.ત. વડોદરા"
+                class="w-full px-3.5 py-2.5 rounded-xl border theme-input text-sm"
+              />
+            </div>
+          </div>
+
+          <!-- Correction Status Toggle -->
+          <div>
+            <label class="block text-sm font-medium mb-2">કરેક્શન સ્થિતિ (Correction Status)</label>
+            <div class="grid grid-cols-2 gap-3">
+              <label
+                id="statusNoLabel"
+                class="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-emerald-500/70 bg-emerald-500/10 cursor-pointer transition select-none"
+              >
+                <input
+                  type="radio"
+                  name="correctionStatus"
+                  value="no"
+                  checked
+                  class="accent-emerald-500 w-4 h-4"
+                />
+                <span class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">👉 કરેક્શન નથી</span>
+              </label>
+
+              <label
+                id="statusYesLabel"
+                class="flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-amber-400 cursor-pointer transition select-none"
+              >
+                <input
+                  type="radio"
+                  name="correctionStatus"
+                  value="yes"
+                  class="accent-amber-500 w-4 h-4"
+                />
+                <span class="text-sm font-semibold text-amber-600 dark:text-amber-400">✍️ કરેક્શન છે</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Conditional Correction Details Section -->
+          <div id="correctionDetailsBox" class="hidden space-y-3 p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="timeRange" class="block text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
+                  સમય (Time Range)
+                </label>
+                <input
+                  type="text"
+                  id="timeRange"
+                  placeholder="દા.ત. 5:51 to 56:12"
+                  class="w-full px-3 py-2 rounded-lg border theme-input text-sm"
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="correctionNote" class="block text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
+                  કરેક્શન વિગત / શબ્દ (Correction Note) <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="correctionNote"
+                  placeholder="દા.ત. ડોશી શબ્દ (વિદેશ) ...A.C"
+                  class="w-full px-3 py-2 rounded-lg border theme-input text-sm"
+                />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <label class="inline-flex items-center gap-2 text-xs sm:text-sm cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  id="wrapWhatsAppStyle"
+                  checked
+                  class="rounded accent-sky-500 w-4 h-4"
+                />
+                <span>WhatsApp Bold-Italic ફોર્મેટમાં રાખો (<code>*_..._*</code>)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="pt-1 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              id="submitEntryBtn"
+              class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm shadow-md shadow-sky-600/20 transition active:scale-95 cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span id="submitBtnText">એન્ટ્રી ઉમેરો (Add Entry)</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="resetToSampleData()"
+              class="px-3.5 py-2.5 rounded-xl border theme-card hover:border-slate-400 text-xs font-medium text-slate-600 dark:text-slate-300 transition cursor-pointer"
+              title="Load sample tracks 436-440"
+            >
+              સેમ્પલ ડેટા (436–440)
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Right Column (5 cols): Live WhatsApp Message Preview -->
+      <section class="lg:col-span-5 rounded-2xl border theme-card p-5 sm:p-6 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-200 dark:border-slate-700/70">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <h2 class="text-base sm:text-lg font-bold">WhatsApp મેસેજ પ્રિવ્યૂ</h2>
+          </div>
+
+          <button
+            type="button"
+            onclick="copyWhatsAppMessage()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 border border-sky-500/30 text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>મેસેજ કોપી કરો</span>
+          </button>
+        </div>
+
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">
+          નીચેનો મેસેજ ઓટોમેટિક તૈયાર થાય છે. સીધો WhatsApp માં પેસ્ટ કરી શકાય છે:
+        </p>
+
+        <textarea
+          id="whatsappPreview"
+          readonly
+          rows="11"
+          class="w-full flex-1 p-3.5 rounded-xl border theme-input text-sm leading-relaxed resize-none font-sans"
+        ></textarea>
+      </section>
+    </div>
+
+    <!-- Bottom Section: Tabular View (Also used as clean PDF layout on print) -->
+    <section class="print-container rounded-2xl border theme-card p-5 sm:p-6 shadow-sm">
+      <div class="no-print flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200 dark:border-slate-700/70">
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="text-base sm:text-lg font-bold">ટ્રેક યાદી (Tabular Entries)</h2>
+          <div class="flex items-center gap-2 text-xs font-semibold">
+            <span id="totalBadge" class="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+              કુલ ટ્રેક: 0
+            </span>
+            <span id="correctionBadge" class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+              કરેક્શન: 0
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="triggerPdfPrint()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition active:scale-95 cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Download / Print PDF</span>
+          </button>
+
+          <button
+            id="clearAllBtn"
+            type="button"
+            onclick="handleClearAllClick()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span id="clearAllText">બધું સાફ કરો</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive Table Wrapper -->
+      <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
+        <table class="print-table w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+              <th class="py-3 px-4 font-bold w-14">ક્રમ</th>
+              <th class="py-3 px-4 font-bold w-28">ટ્રેક નંબર</th>
+              <th class="py-3 px-4 font-bold w-32">તારીખ</th>
+              <th class="py-3 px-4 font-bold w-32">સ્થળ</th>
+              <th class="py-3 px-4 font-bold">કરેક્શન / નોંધ (Correction Status)</th>
+              <th class="no-print py-3 px-4 font-bold text-right w-36">એક્શન</th>
+            </tr>
+          </thead>
+          <tbody id="entriesTableBody" class="divide-y divide-slate-200 dark:divide-slate-700/70">
+            <!-- Rows dynamically injected by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State Message -->
+      <div id="emptyState" class="hidden py-10 text-center text-slate-500 dark:text-slate-400">
+        <p class="text-base font-medium">હજુ સુધી કોઈ ટ્રેક ઉમેરવામાં આવ્યો નથી.</p>
+        <p class="text-xs mt-1">ઉપરના ફોર્મમાંથી નવો ટ્રેક ઉમેરો અથવા "સેમ્પલ ડેટા" બટન દબાવો.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Application Logic -->
+  <script>
+    // Storage Keys
+    const STORAGE_KEY_ENTRIES = 'gujarati_track_logs_v1';
+    const STORAGE_KEY_THEME = 'gujarati_track_theme_v1';
+
+    // Default Sample Entries matching user's exact example
+    const DEFAULT_ENTRIES = [
+      {
+        id: 't-436',
+        track: '436',
+        date: '7/07/2023',
+        location: 'વડોદરા',
+        hasCorrection: false,
+        timeRange: '',
+        note: '',
+        wrapWhatsApp: true,
+      },
+      {
+        id: 't-437',
+        track: '437',
+        date: '8 /07/2023',
+        location: 'વડોદરા',
+        hasCorrection: false,
+        timeRange: '',
+        note: '',
+        wrapWhatsApp: true,
+      },
+      {
+        id: 't-438',
+        track: '438',
+        date: '10 /07/2023',
+        location: 'વડોદરા',
+        hasCorrection: false,
+        timeRange: '',
+        note: '',
+        wrapWhatsApp: true,
+      },
+      {
+        id: 't-439',
+        track: '439',
+        date: '11 /07/2023',
+        location: 'વડોદરા',
+        hasCorrection: true,
+        timeRange: '5:51 to 56:12',
+        note: 'ડોશી શબ્દ (વિદેશ) ...A.C',
+        wrapWhatsApp: true,
+      },
+      {
+        id: 't-440',
+        track: '440',
+        date: '13 /07 /2023',
+        location: 'વડોદરા',
+        hasCorrection: false,
+        timeRange: '',
+        note: '',
+        wrapWhatsApp: true,
+      },
+    ];
+
+    // State
+    let entries = [];
+    let clearConfirmTimeout = null;
+    let isClearConfirmPending = false;
+
+    // DOM Elements
+    const htmlEl = document.documentElement;
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const sunIcon = document.getElementById('sunIcon');
+    const moonIcon = document.getElementById('moonIcon');
+
+    const trackForm = document.getElementById('trackForm');
+    const editIndexInput = document.getElementById('editIndex');
+    const formHeading = document.getElementById('formHeading');
+    const submitBtnText = document.getElementById('submitBtnText');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+    const trackNumberInput = document.getElementById('trackNumber');
+    const trackDateInput = document.getElementById('trackDate');
+    const nativeDatePicker = document.getElementById('nativeDatePicker');
+    const trackLocationInput = document.getElementById('trackLocation');
+
+    const statusRadios = document.querySelectorAll('input[name="correctionStatus"]');
+    const statusNoLabel = document.getElementById('statusNoLabel');
+    const statusYesLabel = document.getElementById('statusYesLabel');
+    const correctionDetailsBox = document.getElementById('correctionDetailsBox');
+    const timeRangeInput = document.getElementById('timeRange');
+    const correctionNoteInput = document.getElementById('correctionNote');
+    const wrapWhatsAppCheckbox = document.getElementById('wrapWhatsAppStyle');
+
+    const entriesTableBody = document.getElementById('entriesTableBody');
+    const emptyState = document.getElementById('emptyState');
+    const whatsappPreview = document.getElementById('whatsappPreview');
+    const totalBadge = document.getElementById('totalBadge');
+    const correctionBadge = document.getElementById('correctionBadge');
+
+    // Initialize Application
+    function initApp() {
+      initTheme();
+      loadEntries();
+      renderAll();
+      suggestNextFormDefaults();
+    }
+
+    // 1. Theme Management (Dark default + Light toggle)
+    function initTheme() {
+      const savedTheme = localStorage.getItem(STORAGE_KEY_THEME) || 'dark';
+      applyTheme(savedTheme);
+
+      themeToggleBtn.addEventListener('click', () => {
+        const isDark = htmlEl.classList.contains('dark');
+        const nextTheme = isDark ? 'light' : 'dark';
+        applyTheme(nextTheme);
+        localStorage.setItem(STORAGE_KEY_THEME, nextTheme);
+      });
+    }
+
+    function applyTheme(theme) {
+      if (theme === 'dark') {
+        htmlEl.classList.add('dark');
+        sunIcon.classList.remove('hidden');
+        sunIcon.classList.add('flex');
+        moonIcon.classList.add('hidden');
+        moonIcon.classList.remove('flex');
+      } else {
+        htmlEl.classList.remove('dark');
+        moonIcon.classList.remove('hidden');
+        moonIcon.classList.add('flex');
+        sunIcon.classList.add('hidden');
+        sunIcon.classList.remove('flex');
+      }
+    }
+
+    // 2. Load & Save Entries in LocalStorage
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_ENTRIES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            entries = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Error reading localStorage:', e);
+      }
+      entries = JSON.parse(JSON.stringify(DEFAULT_ENTRIES));
+      saveEntries();
+    }
+
+    function saveEntries() {
+      try {
+        localStorage.setItem(STORAGE_KEY_ENTRIES, JSON.stringify(entries));
+      } catch (e) {
+        console.error('Error saving to localStorage:', e);
+      }
+    }
+
+    // 3. Form Controls & Dynamic UI
+    statusRadios.forEach((radio) => {
+      radio.addEventListener('change', updateCorrectionBoxVisibility);
+    });
+
+    function updateCorrectionBoxVisibility() {
+      const selected = document.querySelector('input[name="correctionStatus"]:checked').value;
+      if (selected === 'yes') {
+        correctionDetailsBox.classList.remove('hidden');
+        correctionNoteInput.setAttribute('required', 'required');
+        statusYesLabel.classList.add('border-2', 'border-amber-500/70', 'bg-amber-500/10');
+        statusYesLabel.classList.remove('border', 'border-slate-300', 'dark:border-slate-700');
+
+        statusNoLabel.classList.remove('border-2', 'border-emerald-500/70', 'bg-emerald-500/10');
+        statusNoLabel.classList.add('border', 'border-slate-300', 'dark:border-slate-700');
+      } else {
+        correctionDetailsBox.classList.add('hidden');
+        correctionNoteInput.removeAttribute('required');
+        statusNoLabel.classList.add('border-2', 'border-emerald-500/70', 'bg-emerald-500/10');
+        statusNoLabel.classList.remove('border', 'border-slate-300', 'dark:border-slate-700');
+
+        statusYesLabel.classList.remove('border-2', 'border-amber-500/70', 'bg-amber-500/10');
+        statusYesLabel.classList.add('border', 'border-slate-300', 'dark:border-slate-700');
+      }
+    }
+
+    // Native date picker converts YYYY-MM-DD to D/MM/YYYY
+    nativeDatePicker.addEventListener('change', (e) => {
+      if (!e.target.value) return;
+      const [year, month, day] = e.target.value.split('-');
+      const cleanDay = String(parseInt(day, 10));
+      trackDateInput.value = `${cleanDay}/${month}/${year}`;
+    });
+
+    // Auto-suggest next track number & keep last location
+    function suggestNextFormDefaults() {
+      if (entries.length > 0) {
+        const lastEntry = entries[entries.length - 1];
+        const numericTrack = parseInt(String(lastEntry.track).replace(/\D/g, ''), 10);
+        if (!isNaN(numericTrack)) {
+          trackNumberInput.value = String(numericTrack + 1);
+        }
+        if (lastEntry.location) {
+          trackLocationInput.value = lastEntry.location;
+        }
+      } else {
+        trackNumberInput.value = '436';
+        trackLocationInput.value = 'વડોદરા';
+      }
+
+      if (!trackDateInput.value) {
+        const today = new Date();
+        const d = today.getDate();
+        const m = String(today.getMonth() + 1).padStart(2, '0');
+        const y = today.getFullYear();
+        trackDateInput.value = `${d}/${m}/${y}`;
+      }
+    }
+
+    // Handle Form Submission (Add or Update)
+    trackForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const track = trackNumberInput.value.trim();
+      const date = trackDateInput.value.trim();
+      const location = trackLocationInput.value.trim();
+      const status = document.querySelector('input[name="correctionStatus"]:checked').value;
+      const hasCorrection = status === 'yes';
+      const timeRange = hasCorrection ? timeRangeInput.value.trim() : '';
+      const note = hasCorrection ? correctionNoteInput.value.trim() : '';
+      const wrapWhatsApp = wrapWhatsAppCheckbox.checked;
+
+      if (!track || !date || !location) {
+        showToast('કૃપા કરીને ટ્રેક નંબર, તારીખ અને સ્થળ ભરો.', 'error');
+        return;
+      }
+
+      if (hasCorrection && !note) {
+        showToast('કૃપા કરીને કરેક્શનની વિગત લખો.', 'error');
+        correctionNoteInput.focus();
+        return;
+      }
+
+      const editIdx = parseInt(editIndexInput.value, 10);
+      const entryObj = {
+        id: editIdx >= 0 ? entries[editIdx].id : `t-${Date.now()}`,
+        track,
+        date,
+        location,
+        hasCorrection,
+        timeRange,
+        note,
+        wrapWhatsApp,
+      };
+
+      if (editIdx >= 0) {
+        entries[editIdx] = entryObj;
+        showToast(`ટ્રેક ${track} અપડેટ થઈ ગયો છે!`, 'success');
+      } else {
+        entries.push(entryObj);
+        showToast(`ટ્રેક ${track} ઉમેરાઈ ગયો છે!`, 'success');
+      }
+
+      saveEntries();
+      renderAll();
+      resetForm();
+    });
+
+    function resetForm() {
+      editIndexInput.value = '-1';
+      formHeading.textContent = 'નવી એન્ટ્રી ઉમેરો (Add New Track)';
+      submitBtnText.textContent = 'એન્ટ્રી ઉમેરો (Add Entry)';
+      cancelEditBtn.classList.add('hidden');
+
+      document.querySelector('input[name="correctionStatus"][value="no"]').checked = true;
+      timeRangeInput.value = '';
+      correctionNoteInput.value = '';
+      wrapWhatsAppCheckbox.checked = true;
+      updateCorrectionBoxVisibility();
+      suggestNextFormDefaults();
+    }
+
+    // Edit an existing entry
+    window.editEntry = function (index) {
+      const item = entries[index];
+      if (!item) return;
+
+      editIndexInput.value = String(index);
+      formHeading.textContent = `ટ્રેક ${item.track} સુધારો (Edit Entry)`;
+      submitBtnText.textContent = 'ફેરફાર સેવ કરો (Update Entry)';
+      cancelEditBtn.classList.remove('hidden');
+
+      trackNumberInput.value = item.track;
+      trackDateInput.value = item.date;
+      trackLocationInput.value = item.location;
+
+      if (item.hasCorrection) {
+        document.querySelector('input[name="correctionStatus"][value="yes"]').checked = true;
+        timeRangeInput.value = item.timeRange || '';
+        correctionNoteInput.value = item.note || '';
+        wrapWhatsAppCheckbox.checked = item.wrapWhatsApp !== false;
+      } else {
+        document.querySelector('input[name="correctionStatus"][value="no"]').checked = true;
+        timeRangeInput.value = '';
+        correctionNoteInput.value = '';
+      }
+
+      updateCorrectionBoxVisibility();
+      trackForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    // Delete single entry
+    window.deleteEntry = function (index) {
+      const removed = entries.splice(index, 1)[0];
+      saveEntries();
+      renderAll();
+      if (parseInt(editIndexInput.value, 10) === index) {
+        resetForm();
+      }
+      showToast(`ટ્રેક ${removed.track} દૂર કરવામાં આવ્યો.`, 'info');
+    };
+
+    // Reorder entries (Move Up / Down)
+    window.moveEntry = function (index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= entries.length) return;
+      const temp = entries[index];
+      entries[index] = entries[targetIndex];
+      entries[targetIndex] = temp;
+      saveEntries();
+      renderAll();
+    };
+
+    // Two-step safe Clear All (avoids native confirm() popups)
+    window.handleClearAllClick = function () {
+      const clearBtnText = document.getElementById('clearAllText');
+      if (!isClearConfirmPending) {
+        isClearConfirmPending = true;
+        clearBtnText.textContent = 'ખરેખર સાફ કરવું છે? (Click again)';
+        showToast('બધી એન્ટ્રી સાફ કરવા ફરીથી "ખરેખર સાફ કરવું છે?" પર ક્લિક કરો.', 'info');
+        clearConfirmTimeout = setTimeout(() => {
+          isClearConfirmPending = false;
+          clearBtnText.textContent = 'બધું સાફ કરો';
+        }, 4000);
+      } else {
+        clearTimeout(clearConfirmTimeout);
+        isClearConfirmPending = false;
+        clearBtnText.textContent = 'બધું સાફ કરો';
+        entries = [];
+        saveEntries();
+        renderAll();
+        resetForm();
+        showToast('બધી એન્ટ્રી સાફ કરી દેવામાં આવી છે.', 'success');
+      }
+    };
+
+    // Load Sample Data (Tracks 436 to 440)
+    window.resetToSampleData = function () {
+      entries = JSON.parse(JSON.stringify(DEFAULT_ENTRIES));
+      saveEntries();
+      renderAll();
+      resetForm();
+      showToast('સેમ્પલ ડેટા (ટ્રેક 436–440) લોડ થઈ ગયો છે!', 'success');
+    };
+
+    // 4. Render Table, Summary Counters & Live WhatsApp Text
+    function renderAll() {
+      renderTable();
+      renderWhatsAppPreview();
+      updateSummaryStats();
+    }
+
+    function formatCorrectionTextForDisplay(item) {
+      if (!item.hasCorrection) {
+        return 'કરેક્શન નથી';
+      }
+      const parts = [];
+      if (item.timeRange) parts.push(item.timeRange);
+      if (item.note) parts.push(item.note);
+      return parts.join('  ');
+    }
+
+    function formatCorrectionLineForWhatsApp(item) {
+      if (!item.hasCorrection) {
+        return '👉 કરેક્શન નથી';
+      }
+      const rawText = formatCorrectionTextForDisplay(item);
+      if (item.wrapWhatsApp !== false) {
+        return ` 👉 *_${rawText}_*`;
+      }
+      return `👉 ${rawText}`;
+    }
+
+    function renderTable() {
+      entriesTableBody.innerHTML = '';
+
+      if (entries.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      entries.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        tr.className = item.hasCorrection
+          ? 'has-correction-row bg-amber-500/5 hover:bg-amber-500/10 transition'
+          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 transition';
+
+        const correctionDisplay = item.hasCorrection
+          ? `<span class="inline-flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-300">
+               <span>👉</span>
+               <span>${escapeHtml(formatCorrectionTextForDisplay(item))}</span>
+             </span>`
+          : `<span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+               <span>👉</span>
+               <span>કરેક્શન નથી</span>
+             </span>`;
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-medium text-slate-500 dark:text-slate-400">${index + 1}</td>
+          <td class="py-3 px-4 font-bold text-sky-600 dark:text-sky-400">ટ્રેક ${escapeHtml(item.track)}</td>
+          <td class="py-3 px-4 whitespace-nowrap">${escapeHtml(item.date)}</td>
+          <td class="py-3 px-4">${escapeHtml(item.location)}</td>
+          <td class="py-3 px-4">${correctionDisplay}</td>
+          <td class="no-print py-3 px-4 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onclick="moveEntry(${index}, -1)"
+                ${index === 0 ? 'disabled' : ''}
+                title="ઉપર ખસેડો"
+                class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 transition cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="moveEntry(${index}, 1)"
+                ${index === entries.length - 1 ? 'disabled' : ''}
+                title="નીચે ખસેડો"
+                class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 transition cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="editEntry(${index})"
+                title="સુધારો (Edit)"
+                class="p-1.5 rounded-lg text-sky-600 dark:text-sky-400 hover:bg-sky-500/15 transition cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="deleteEntry(${index})"
+                title="દૂર કરો (Delete)"
+                class="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </td>
+        `;
+        entriesTableBody.appendChild(tr);
+      });
+    }
+
+    function renderWhatsAppPreview() {
+      if (entries.length === 0) {
+        whatsappPreview.value = '';
+        return;
+      }
+
+      const blocks = entries.map((item) => {
+        return [
+          `ટ્રેક ${item.track}`,
+          `તારીખ ${item.date}`,
+          `સ્થળ ${item.location}`,
+          formatCorrectionLineForWhatsApp(item),
+        ].join('\n');
+      });
+
+      whatsappPreview.value = blocks.join('\n\n');
+    }
+
+    function updateSummaryStats() {
+      const total = entries.length;
+      const withCorrections = entries.filter((e) => e.hasCorrection).length;
+
+      totalBadge.textContent = `કુલ ટ્રેક: ${total}`;
+      correctionBadge.textContent = `કરેક્શન: ${withCorrections}`;
+
+      // Update Print Header Metadata
+      const printSub = document.getElementById('printSummarySubtitle');
+      const printDate = document.getElementById('printGeneratedDate');
+      if (printSub) {
+        printSub.textContent = `કુલ ટ્રેક: ${total} | કરેક્શન સાથે: ${withCorrections} | કરેક્શન વગર: ${total - withCorrections}`;
+      }
+      if (printDate) {
+        const now = new Date();
+        printDate.textContent = `રિપોર્ટ તારીખ: ${now.toLocaleDateString('en-GB')}`;
+      }
+    }
+
+    // 5. Copy to Clipboard (using document.execCommand for broad iFrame & browser support)
+    window.copyWhatsAppMessage = function () {
+      if (!whatsappPreview.value.trim()) {
+        showToast('કોપી કરવા માટે કોઈ મેસેજ ઉપલબ્ધ નથી.', 'error');
+        return;
+      }
+
+      whatsappPreview.select();
+      whatsappPreview.setSelectionRange(0, 99999);
+
+      try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+          showToast('WhatsApp મેસેજ કોપી થઈ ગયો છે! 📋', 'success');
+        } else {
+          showToast('મેસેજ કોપી કરવામાં મુશ્કેલી આવી.', 'error');
+        }
+      } catch (err) {
+        showToast('મેસેજ કોપી કરવામાં મુશ્કેલી આવી.', 'error');
+      }
+      window.getSelection().removeAllRanges();
+    };
+
+    // 6. Trigger Clean Gujarati A4 PDF Print
+    window.triggerPdfPrint = function () {
+      if (entries.length === 0) {
+        showToast('PDF બનાવવા માટે ઓછામાં ઓછો 1 ટ્રેક ઉમેરો.', 'error');
+        return;
+      }
+      updateSummaryStats();
+      window.print();
+    };
+
+    // Utility: Escape HTML to prevent XSS
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Utility: Custom Toast Notification (No alert() used)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-400/40',
+        error: 'bg-rose-600 text-white border-rose-400/40',
+        info: 'bg-slate-800 text-white border-slate-600',
+      };
+
+      toast.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-sm font-medium flex items-center gap-2 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3000);
+    }
+
+    // Start app on load
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
